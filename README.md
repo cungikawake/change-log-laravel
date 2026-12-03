@@ -3,6 +3,7 @@
 Package ini mencatat setiap commit perbaikan bug, fitur baru, dan update fitur ke tabel `change_logs`. Package juga menyediakan halaman **Change Log** untuk melihat riwayat perubahan sistem.
 
 - Commit tercatat otomatis lewat git `post-commit` hook.
+- Opsional: sinkronisasi commit dari branch Git remote melalui HTTPS dan personal access token (PAT).
 - Setiap entri ditandai **Manual** atau **Agent**. Commit dianggap Agent bila pesannya mengandung `Co-Authored-By: Claude`.
 - Halamannya berdiri sendiri: punya layout sendiri, tanpa tema aplikasi, jQuery, DataTables, atau CDN.
 - Mendukung Laravel 9 sampai 12 dengan PHP 8.0 ke atas.
@@ -55,12 +56,17 @@ Link menu ditambahkan manual di sidebar aplikasi:
 | Variabel | Default | Keterangan |
 |---|---|---|
 | `CHANGELOG_ENABLED` | `true` | Menyalakan atau mematikan pencatatan |
-| `CHANGELOG_SYSTEM_NAME` | nama repo git (remote origin) | Nama sistem di setiap entri. Default dari nama repo, jadi hasilnya sama di host maupun di dalam container |
+| `CHANGELOG_SYSTEM_NAME` | nama repo Git | Nama sistem di setiap entri. Default dari URL konfigurasi, remote origin, lalu nama folder |
 | `CHANGELOG_PATH` | `changelog` | URL halaman |
 | `CHANGELOG_TITLE` | `Change Log` | Judul halaman |
 | `CHANGELOG_BACK_URL` | – | Link "Kembali ke aplikasi" di header |
 | `CHANGELOG_DB_CONNECTION` | koneksi default | Koneksi database untuk tabel |
 | `CHANGELOG_PHP_BIN` | otomatis | PHP yang dipakai hook; isi bila deteksi otomatis gagal |
+| `CHANGELOG_GIT_URL` | – | URL HTTPS repository remote; mengaktifkan sinkronisasi terjadwal |
+| `CHANGELOG_GIT_USERNAME` | `oauth2` | Username autentikasi Git |
+| `CHANGELOG_GIT_TOKEN` | – | PAT dengan izin baca repository |
+| `CHANGELOG_GIT_BRANCH` | `main` | Branch remote yang disinkronkan |
+| `CHANGELOG_GIT_SSL_VERIFY` | `true` | Verifikasi sertifikat HTTPS; tetap gunakan `true` kecuali diperlukan untuk pengujian |
 
 Publish config atau view bila ingin mengubahnya:
 
@@ -78,9 +84,44 @@ php artisan changelog:record --range=HEAD~30..HEAD    # 30 commit terakhir
 php artisan changelog:record --range=HEAD             # seluruh riwayat branch aktif
 php artisan changelog:install-hook                    # pasang pencatatan otomatis
 php artisan changelog:install-hook --uninstall        # copot hook
+php artisan changelog:sync                            # sinkronkan branch remote sekarang
 ```
 
 Aman dijalankan berulang. Commit yang sudah tercatat tidak diduplikasi.
+
+## Sinkronisasi remote dengan PAT
+
+Alternatif untuk hook lokal, atur misalnya:
+
+```dotenv
+CHANGELOG_SYSTEM_NAME=sipay
+CHANGELOG_GIT_URL=https://gitlab.example.com/group/project.git
+CHANGELOG_GIT_USERNAME=oauth2
+CHANGELOG_GIT_TOKEN=isi-token-baca-repository
+CHANGELOG_GIT_BRANCH=develop
+CHANGELOG_GIT_SSL_VERIFY=true
+```
+
+Git dan akses HTTPS ke repository harus tersedia di server. Gunakan PAT GitLab
+dengan izin `read_repository`; simpan token hanya dalam environment atau secret
+manager, jangan di-commit atau dimasukkan ke URL. Gunakan URL repository HTTPS
+yang langsung, tanpa redirect. Jika config sudah dipublish,
+publish ulang atau tambahkan pengaturan `git` dari config package, lalu perbarui
+config cache aplikasi.
+
+Saat URL diisi dan changelog aktif, package mendaftarkan `changelog:sync` setiap
+menit ke scheduler Laravel. Pastikan server menjalankan `php artisan schedule:run`
+setiap menit (atau `schedule:work` untuk pengembangan). Log sinkronisasi ada di
+`storage/logs/changelog-sync.log`. Tanpa scheduler yang berjalan tidak ada
+sinkronisasi otomatis.
+
+Sinkronisasi pertama membaca seluruh riwayat branch; setiap sinkronisasi
+berikutnya membaca ulang riwayat dan tidak menduplikasi commit yang sudah ada.
+Merge commit sendiri tetap dilewati, sedangkan commit yang masuk melalui merge
+dicatat sesuai aturan klasifikasi biasa. Squash commit hanya dicatat jika pesan
+commit hasil squash cocok dengan aturan tersebut. Cache repository bare tanpa
+kredensial disimpan di `storage/app/changelog/git`; pastikan direktori storage
+dapat ditulis. Mengubah URL atau branch membuat cache terpisah.
 
 ## Menulis pesan commit
 

@@ -16,8 +16,17 @@ return [
     'enabled' => (bool) env('CHANGELOG_ENABLED', true),
 
     // Nama sistem yang disimpan di kolom system_name.
-    // Kosong = otomatis dari nama repo git (remote origin), lalu nama folder.
+    // Kosong = otomatis dari URL konfigurasi, remote origin, lalu nama folder.
     'system_name' => env('CHANGELOG_SYSTEM_NAME'),
+
+    // Sinkronisasi opsional dari branch remote melalui HTTPS dan PAT.
+    'git' => [
+        'url' => env('CHANGELOG_GIT_URL'),
+        'username' => env('CHANGELOG_GIT_USERNAME', 'oauth2'),
+        'token' => env('CHANGELOG_GIT_TOKEN'),
+        'branch' => env('CHANGELOG_GIT_BRANCH', 'main'),
+        'ssl_verify' => env('CHANGELOG_GIT_SSL_VERIFY', true),
+    ],
 
     // Koneksi & nama tabel (null = koneksi default).
     'connection' => env('CHANGELOG_DB_CONNECTION'),

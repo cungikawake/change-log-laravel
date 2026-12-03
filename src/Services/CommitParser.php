@@ -146,7 +146,11 @@ class CommitParser
 
     protected function git(array $args, bool $throw = true): string
     {
-        $process = new Process(array_merge(['git'], $args), $this->workingDir);
+        $git = ['git'];
+        if (is_file($this->workingDir.'/HEAD') && is_dir($this->workingDir.'/objects')) {
+            $git[] = '--git-dir=.';
+        }
+        $process = new Process(array_merge($git, $args), $this->workingDir);
         $process->run();
 
         if ($throw && ! $process->isSuccessful()) {

@@ -11,7 +11,9 @@ class RecordCommand extends Command
 {
     protected $signature = 'changelog:record
         {--commit=HEAD : Commit yang dicatat}
-        {--range= : Catat banyak commit sekaligus, mis. "main..HEAD", "HEAD~30..HEAD", atau "HEAD" (semua)}';
+        {--range= : Catat banyak commit sekaligus, mis. "main..HEAD", "HEAD~30..HEAD", atau "HEAD" (semua)}
+        {--repository= : Folder repository Git (default: folder aplikasi)}
+        {--quiet-existing : Jangan tampilkan commit yang dilewati atau sudah tercatat}';
 
     protected $description = 'Catat commit perbaikan bug / fitur baru / update fitur ke tabel change_logs';
 
@@ -21,6 +23,23 @@ class RecordCommand extends Command
             $this->line('Changelog dinonaktifkan (CHANGELOG_ENABLED=false).');
 
             return self::SUCCESS;
+        }
+
+        $repository = $this->option('repository') ?: base_path();
+        $args = ['git'];
+        if (is_file($repository.'/HEAD') && is_dir($repository.'/objects')) {
+            $args[] = '--git-dir=.';
+        }
+        $git = new \Symfony\Component\Process\Process(array_merge($args, ['rev-parse', '--git-dir']), $repository);
+        $git->run();
+        if (! $git->isSuccessful()) {
+            $this->error('Folder .git tidak ditemukan. Di server/container, .git memang tidak ikut di-deploy (.dockerignore). Jalankan perintah ini di mesin developer atau di job GitLab CI.');
+
+            return self::FAILURE;
+        }
+
+        if ($this->option('repository')) {
+            $parser = new CommitParser($repository);
         }
 
         $refs = $this->option('range')
@@ -35,7 +54,9 @@ class RecordCommand extends Command
                 $result = $parser->parse($ref);
 
                 if ($result['data'] === null) {
-                    $this->line('<comment>skip</comment> '.substr($ref, 0, 8)." — {$result['skip']}");
+                    if (! $this->option('quiet-existing')) {
+                        $this->line('<comment>skip</comment> '.substr($ref, 0, 8)." — {$result['skip']}");
+                    }
                     continue;
                 }
 
@@ -44,6 +65,10 @@ class RecordCommand extends Command
                     ['system_name' => $system, 'commit_hash' => $data['commit_hash']],
                     $data
                 );
+
+                if ($this->option('quiet-existing') && ! $log->wasRecentlyCreated) {
+                    continue;
+                }
 
                 $this->info(sprintf(
                     '[%s/%s] %s %s (%s)',

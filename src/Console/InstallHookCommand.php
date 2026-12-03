@@ -23,7 +23,7 @@ class InstallHookCommand extends Command
         $hooksDir = trim($process->getOutput());
 
         if (! $process->isSuccessful() || $hooksDir === '') {
-            $this->error('Bukan repository git.');
+            $this->error('Folder .git tidak ditemukan. Di server/container, .git memang tidak ikut di-deploy (.dockerignore). Jalankan perintah ini di mesin developer atau di job GitLab CI.');
 
             return self::FAILURE;
         }

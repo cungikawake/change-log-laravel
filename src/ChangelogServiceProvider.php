@@ -2,9 +2,11 @@
 
 namespace SpbeBali\Changelog;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 use SpbeBali\Changelog\Console\InstallHookCommand;
 use SpbeBali\Changelog\Console\RecordCommand;
+use SpbeBali\Changelog\Console\SyncCommand;
 
 class ChangelogServiceProvider extends ServiceProvider
 {
@@ -26,7 +28,17 @@ class ChangelogServiceProvider extends ServiceProvider
             $this->commands([
                 RecordCommand::class,
                 InstallHookCommand::class,
+                SyncCommand::class,
             ]);
+
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+                if (config('changelog.enabled') && config('changelog.git.url')) {
+                    $schedule->command('changelog:sync')
+                        ->everyMinute()
+                        ->withoutOverlapping()
+                        ->appendOutputTo(storage_path('logs/changelog-sync.log'));
+                }
+            });
 
             $this->publishes([
                 __DIR__.'/../config/changelog.php' => config_path('changelog.php'),

@@ -16,7 +16,7 @@ class Changelog
     protected static ?string $systemName = null;
 
     /**
-     * Nama sistem: CHANGELOG_SYSTEM_NAME → nama repo git (remote origin) → nama folder.
+     * Nama sistem: CHANGELOG_SYSTEM_NAME → URL konfigurasi → remote origin → nama folder.
      * Nama repo dipakai supaya hasilnya sama saat dijalankan dari host maupun
      * dari dalam container (yang foldernya biasanya /var/www/html).
      */
@@ -24,6 +24,13 @@ class Changelog
     {
         if ($configured = config('changelog.system_name')) {
             return $configured;
+        }
+
+        if ($url = config('changelog.git.url')) {
+            $path = parse_url($url, PHP_URL_PATH);
+            if (is_string($path) && $path !== '') {
+                return basename($path, '.git');
+            }
         }
 
         if (static::$systemName === null) {
